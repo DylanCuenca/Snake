@@ -1,7 +1,6 @@
 
 import com.snake.gui.GameFrame;
 
-
-static void main() {
+void main(String[] args) {
     new GameFrame();
 }

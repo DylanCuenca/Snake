@@ -1,100 +1,38 @@
 package com.snake.gui;
 
-import com.snake.logic.Controles;
+import com.snake.config.GameConfig;
+import com.snake.game.Game;
+import com.snake.input.KeyboardHandler;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.util.Random;
 
 public class GamePanel extends JPanel implements ActionListener {
 
-    //Ajustes del mundo
-    static final int PANTALLA = 600;//ancho de pantalla
-    static final int TAMANIO_CUADRITO = 25;
-    static final int CUADRITOS_EN_PARALELO = (int) PANTALLA/TAMANIO_CUADRITO;
-
-    //Viborita
-    static final int TAMANIO_TOTAL_SNAKE = (PANTALLA * PANTALLA)/TAMANIO_CUADRITO;//determina el tamaño de la vibora
-    int[] snakeX = new int[TAMANIO_TOTAL_SNAKE]; //posición en eje x
-    int[] snakeY = new int[TAMANIO_TOTAL_SNAKE]; //posición en eje y
-    int cuerpoSnake = 3; //tamaño de cuerpo inicial
-    char direccion = 'd'; // controles(aswd)
-
-    //Comida
-    int comidaX;
-    int comidaY;
-
-    //Timer
-    boolean running = true;
-    static final int DELAY = 100; //velocidad de movimiento
-    Timer timer;
-
-    //Otros
-    Random random = new Random();
+    private final Game game;
+    private final Timer timer;
 
     //CONSTRUCTOR
-    public GamePanel() {
-        this.setPreferredSize(new Dimension(PANTALLA, PANTALLA));
+    public GamePanel(Game game) {
+        this.game = game;
+        this.setPreferredSize(new Dimension(GameConfig.SCREEN_SIZE, GameConfig.SCREEN_SIZE));
         this.setBackground(Color.black);
         this.setFocusable(true);
-        this.addKeyListener(new Controles()); //Para mover la viborita
-        iniciarJuego();
-    }
 
-    public void iniciarJuego(){
-        agregarComida();
-        timer = new Timer(DELAY, this);
-        timer.start(); // para que se redibuje nuestra ventana, para saber que hace en tiempo real
+        //Con esto le pasamos la Snake al manejador del teclado
+        this.addKeyListener(new KeyboardHandler(game.getSnake())); //Para mover la Snake
 
-    }
-    public void agregarComida(){
-        comidaX = random.nextInt(CUADRITOS_EN_PARALELO) * TAMANIO_CUADRITO;
-        comidaY = random.nextInt(CUADRITOS_EN_PARALELO) * TAMANIO_CUADRITO;
-    }
-    public void moverSerpiente(){
-        for (int i = cuerpoSnake; i > 0; i--) {
-            snakeX[i] = snakeX[i - 1];
-            snakeY[i] = snakeY[i - 1];
-        }
-        switch (direccion) {
-            case 'w' -> snakeY[0] = snakeY[0] - TAMANIO_CUADRITO;
-            case 's' -> snakeY[0] = snakeY[0] + TAMANIO_CUADRITO;
-            case 'd' -> snakeX[0] = snakeX[0] + TAMANIO_CUADRITO;
-            case 'a' -> snakeX[0] = snakeX[0] - TAMANIO_CUADRITO;
-        }
-    }
-    public void checkComida(){
-        if (snakeX[0] == comidaX && snakeY[0] == comidaY){
-            cuerpoSnake++;
-            agregarComida();
-        }
-
-    }
-    public void checkColisiones(){
-        if (snakeX[0] < 0) {
-            running = false;
-        }
-        if (snakeY[0] < 0){
-            running = false;
-        }
-        if (snakeX[0] > PANTALLA - TAMANIO_CUADRITO){
-            running = false;
-        }
-        if (snakeY[0] > PANTALLA - TAMANIO_CUADRITO){
-            running = false;
-        }
+        this.timer = new Timer(GameConfig.DELAY, this);
+        this.timer.start(); // para que se redibuje nuestra ventana, para saber qué hace en tiempo real
     }
 
     @Override
     public void actionPerformed(ActionEvent e) { //darle vida al juego
-        if (running){
-            moverSerpiente();
-            checkComida();
-            checkColisiones();
+        game.update();
+        if (!game.isRunning()){
+            timer.stop();
         }
         repaint();
     }
@@ -102,29 +40,28 @@ public class GamePanel extends JPanel implements ActionListener {
     @Override
     protected void paintComponent(Graphics g) { //dejar por std, en caso de actualizaciones
         super.paintComponent(g);
-        for (int i = 0; i < CUADRITOS_EN_PARALELO ; i++) { //Genera la cuadrícula
-            g.drawLine(0, TAMANIO_CUADRITO * i, PANTALLA, TAMANIO_CUADRITO * i);
-            g.drawLine(TAMANIO_CUADRITO * i, 0, TAMANIO_CUADRITO * i, PANTALLA);
+
+        //Dibujar la Comida
+        Point foodPos = game.getFood().getPosition();
+        g.setColor(Color.RED);
+        g.fillOval(foodPos.x * GameConfig.TILE_SIZE, foodPos.y * GameConfig.TILE_SIZE, GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+
+
+        //Dibujar la Snake
+        java.util.List<Point> body = game.getSnake().getBODY_SNAKE();
+        for (int i = 0; i < body.size(); i++) {
+            Point p = body.get(i);
+            g.setColor(i == 0 ? Color.green : new Color(40,100,40));//Distingue la cabeza del cuerpo
+            g.fillRect(p.x * GameConfig.TILE_SIZE, p.y * GameConfig.TILE_SIZE, GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
         }
 
-        g.setColor(Color.red); //color de la comida
-        g.fillOval(comidaX,comidaY,TAMANIO_CUADRITO, TAMANIO_CUADRITO); //forma de comida(ovalo)
-
-        g.setColor(Color.green);
-        for (int i = 0; i < cuerpoSnake; i++) {
-            g.fillRect(snakeX[i], snakeY[i], TAMANIO_CUADRITO, TAMANIO_CUADRITO);
-        }
-    }
-
-    public class Controles  extends KeyAdapter {
-        @Override
-        public void keyPressed(KeyEvent e) {
-            switch (e.getKeyChar()){
-                case 'w' -> direccion = 'w';
-                case 's' -> direccion = 's';
-                case 'd' -> direccion = 'd';
-                case 'a' -> direccion = 'a';
-            }
+        //Cuadro Game Over
+        if (!game.isRunning()) {
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 50));
+            String msg = "Game Over";
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(msg, (getWidth() - fm.stringWidth(msg)) / 2, getHeight() / 2);
         }
     }
 }
